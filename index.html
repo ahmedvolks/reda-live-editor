@@ -1,0 +1,1021 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reda Live Editor</title>
+  <link rel="icon" type="image/svg+xml" href="/icon.svg">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/codemirror.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/theme/material-darker.min.css">
+  <style>
+    :root { --bg:#1e1e1e; --panel:#252526; --border:#3c3c3c; --fg:#d4d4d4; --muted:#9a9a9a; --accent:#0e639c; --list:#1f1f1f; --hover:#2a2d2e; --active:#094771; }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body { font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ubuntu, sans-serif; background: var(--bg); color: var(--fg); display: flex; flex-direction: column; }
+    .statusbar { display:flex; gap:14px; align-items:center; padding:4px 10px; background:#2d2d2d; border-top:1px solid #3c3c3c; color:#bbb; font-size:12px; }
+    .statusbar .spacer { flex:1; }
+    .toolbar { display: flex; gap: 8px; align-items: center; padding: 8px 10px; background: #333; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+    .toolbar .title { font-weight: 600; margin-right: 8px; color: #fff; }
+    .toolbar input[type=text] { flex: 1 1 320px; min-width: 180px; background: #3c3c3c; color: #fff; border: 1px solid #555; padding: 7px 10px; border-radius: 4px; font: inherit; }
+    .toolbar button { background: var(--accent); color: #fff; border: 0; padding: 7px 14px; border-radius: 4px; cursor: pointer; font: inherit; }
+    .toolbar button:hover { filter: brightness(1.1); }
+    .toolbar button.secondary { background: #4a4a4a; }
+    .toolbar label { color: var(--muted); display: inline-flex; align-items: center; gap: 6px; user-select: none; }
+    .find-bar { display: none; gap: 8px; align-items: center; padding: 8px 10px; background: #2b2b2b; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+    .find-bar.open { display: flex; }
+    .find-bar input { background: #3c3c3c; color: #fff; border: 1px solid #555; padding: 6px 10px; border-radius: 4px; font: inherit; min-width: 160px; }
+    .find-bar button { background: #4a4a4a; color: #fff; border: 0; padding: 6px 10px; border-radius: 4px; cursor: pointer; font: inherit; }
+    .search-results { display: none; max-height: 180px; overflow: auto; background: #1b1b1b; border-bottom: 1px solid var(--border); font-size: 12px; }
+    .search-results.open { display: block; }
+    .search-hit { padding: 6px 10px; border-bottom: 1px solid #2a2a2a; cursor: pointer; color: #d4d4d4; }
+    .search-hit:hover { background: #2a2d2e; }
+    .search-hit .hit-file { color: #4fc3f7; }
+    .search-hit .hit-line { color: #9a9a9a; margin-left: 6px; }
+    .search-hit .hit-text { color: #bbb; margin-left: 10px; white-space: pre; }
+    .status { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+    .status.ok { color: #7ee787; }
+    .status.err { color: #ff7b72; }
+    .status.busy { color: #e3b341; }
+    .main { flex: 1; min-height: 0; display: flex; }
+    .pane { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+    .pane.left { width: 50%; border-right: 1px solid var(--border); }
+    .pane.right { flex: 1; }
+    .pane-header { padding: 6px 10px; background: var(--panel); border-bottom: 1px solid var(--border); color: var(--muted); font-size: 12px; display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+    .editor-wrap { flex: 1; min-height: 0; display: flex; }
+    .file-browser { width: 240px; min-width: 140px; max-width: 70%; border-right: 0; background: var(--list); display: flex; flex-direction: column; min-height: 0; flex: 0 0 auto; }
+    .file-browser-header { padding: 6px 8px; border-bottom: 1px solid var(--border); color: #bbb; font-size: 12px; display: flex; align-items: center; gap: 6px; }
+    .file-browser-header .path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #9a9a9a; }
+    .splitter-v { width: 5px; cursor: col-resize; background: #2b2b2b; border-left: 1px solid #1a1a1a; border-right: 1px solid #1a1a1a; flex: 0 0 5px; }
+    .splitter-v:hover { background: #0e639c; }
+    .icon-btn { background: transparent; color: #ccc; border: 1px solid #555; border-radius: 3px; padding: 2px 7px; cursor: pointer; font: inherit; font-size: 12px; line-height: 1.4; }
+    .icon-btn:hover { background: #3a3a3a; color: #fff; }
+    .file-list { flex: 1; min-height: 0; overflow: auto; padding: 4px 0; }
+    .file-item { display: flex; align-items: center; gap: 8px; padding: 5px 10px; cursor: pointer; color: #d4d4d4; border-left: 2px solid transparent; user-select: none; }
+    .file-item:hover { background: var(--hover); }
+    .file-item.active { background: var(--active); color: #fff; border-left-color: #4fc1ff; }
+    .file-item .icon { width: 16px; text-align: center; flex: 0 0 16px; color: #c5c5c5; }
+    .file-item.active .icon { color: #fff; }
+    .file-item .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .file-item.dir .name { color: #e6c07b; }
+    .file-item.active.dir .name { color: #ffe08a; }
+    #editor { flex: 1; min-height: 0; width: 100%; min-width: 0; resize: none; border: 0; outline: none; padding: 12px; margin: 0; background: #1e1e1e; color: #d4d4d4; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; tab-size: 2; }
+    .CodeMirror { flex: 1; min-height: 0; height: auto; width: 100%; min-width: 0; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; background: #1e1e1e; }
+    .CodeMirror-gutters { background: #1b1b1b; border-right: 1px solid #333; }
+    .cm-wrap { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+    .cm-wrap.hidden { display: none; }
+    #preview { flex: 1; min-height: 0; width: 100%; border: 0; background: #fff; }
+    .splitter { width: 5px; cursor: col-resize; background: #2b2b2b; border-left: 1px solid #1a1a1a; border-right: 1px solid #1a1a1a; flex: 0 0 5px; }
+    .splitter:hover { background: #0e639c; }
+    .image-viewer { flex: 1; min-height: 0; display: none; align-items: center; justify-content: center; background: #111; padding: 16px; overflow: auto; position: relative; }
+    .image-viewer img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; box-shadow: 0 0 0 1px #444; background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect width="10" height="10" fill="%23ccc"/><rect x="10" y="10" width="10" height="10" fill="%23ccc"/><rect x="10" width="10" height="10" fill="%23eee"/><rect y="10" width="10" height="10" fill="%23eee"/></svg>'); }
+    .image-viewer .img-meta { position: absolute; left: 10px; bottom: 10px; background: rgba(0,0,0,0.65); color: #eee; padding: 4px 8px; border-radius: 4px; font-size: 12px; }
+    .binary-note { flex: 1; min-height: 0; display: none; align-items: center; justify-content: center; color: #aaa; padding: 24px; text-align: center; }
+    .ad-bar { display: flex; gap: 8px; align-items: stretch; padding: 8px; background: #1a1a1a; border-top: 1px solid var(--border); min-height: 64px; }
+    .ad-slot { flex: 1; min-width: 0; border: 1px dashed #555; border-radius: 6px; background: #232323; color: #cfcfcf; padding: 8px 10px; display: flex; flex-direction: column; justify-content: center; gap: 4px; cursor: pointer; }
+    .ad-slot:hover { border-color: #4fc3f7; background: #262626; }
+    .ad-label { font-size: 10px; letter-spacing: 1px; color: #8ab4c8; font-weight: 700; }
+    .ad-text { font-size: 12px; color: #ddd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ad-manage { background: transparent; color: #bbb; border: 1px solid #555; border-radius: 6px; padding: 8px 10px; cursor: pointer; font: inherit; align-self: center; }
+    .ad-manage:hover { color: #fff; border-color: #888; }
+    .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 1000; padding: 24px; }
+    .modal.open { display: flex; align-items: center; justify-content: center; }
+    .modal-card { width: min(900px, 100%); max-height: 90vh; overflow: auto; background: #252526; border: 1px solid #444; border-radius: 10px; padding: 16px; box-shadow: 0 10px 40px rgba(0,0,0,0.4); }
+    .modal-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; margin-bottom: 12px; }
+    .modal-title { font-size: 18px; font-weight: 700; color: #fff; }
+    .modal-sub { color: #aaa; font-size: 12px; margin-top: 4px; max-width: 720px; }
+    .ads-list { border: 1px solid #444; border-radius: 6px; min-height: 120px; max-height: 220px; overflow: auto; background: #1e1e1e; margin-bottom: 12px; }
+    .ads-item { padding: 8px 10px; border-bottom: 1px solid #333; cursor: pointer; font-size: 12px; }
+    .ads-item:hover { background: #2a2d2e; }
+    .ads-item.active { background: #094771; color: #fff; }
+    .ads-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .ads-form input[type=text], .ads-form select, .ads-form input[type=date] { background: #3c3c3c; color: #fff; border: 1px solid #555; padding: 8px 10px; border-radius: 4px; font: inherit; width: 100%; }
+    .ads-dates { display: flex; gap: 8px; grid-column: span 2; }
+    .ads-dates label { flex: 1; color: #bbb; font-size: 12px; display: flex; flex-direction: column; gap: 4px; }
+    .ads-policy { grid-column: span 2; color: #ccc; font-size: 12px; display: flex; gap: 8px; align-items: flex-start; }
+    .ads-actions { grid-column: span 2; display: flex; gap: 8px; justify-content: flex-end; }
+    .ads-actions button { background: var(--accent); color: #fff; border: 0; padding: 8px 14px; border-radius: 4px; cursor: pointer; font: inherit; }
+    .ads-actions button.secondary { background: #4a4a4a; }
+    .ad-availability { grid-column: span 2; font-size: 12px; color: #cfcfcf; background:#1e1e1e; border:1px solid #3c3c3c; border-radius:6px; padding:8px 10px; white-space: pre-wrap; }
+    .ad-note { grid-column: span 2; font-size: 12px; color: #9a9a9a; }
+    @media (max-width: 700px) { .ads-form { grid-template-columns: 1fr; } .ads-dates, .ads-policy, .ads-actions, .ad-availability, .ad-note { grid-column: span 1; } .ad-bar { flex-direction: column; } }
+    body.layout-stacked .main { flex-direction: column; }
+    body.layout-stacked .pane.right { order: 1; min-height: 52vh; width: 100%; }
+    body.layout-stacked .pane.left { order: 2; width: 100% !important; height: 42vh; border-right: 0; border-top: 1px solid var(--border); }
+    body.layout-stacked .splitter { display: none; }
+    body.files-hidden .file-browser { display: none; }
+    body.files-hidden .splitter-v { display: none; }
+    @media (max-width: 1000px) {
+      .file-browser { width: 180px; }
+    }
+    @media (max-width: 900px) {
+      .main { flex-direction: column; }
+      .pane.left { width: 100%; height: 50vh; border-right: 0; border-bottom: 1px solid var(--border); }
+      .splitter, .splitter-v { display: none; }
+      .file-browser { width: 180px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <img src="/icon.svg" alt="" style="width:20px;height:20px;vertical-align:middle;border-radius:4px;">
+    <span class="title">Reda Live Editor</span>
+    <input id="path" type="text" spellcheck="false" placeholder="/var/www/html/elfanara.com/website/index.html">
+    <button id="openBtn" class="secondary">Open</button>
+    <button id="saveBtn">Save</button>
+    <button id="copyPathBtn" class="secondary" title="Copy file path">Copy Path</button>
+    <button id="copyDirBtn" class="secondary" title="Copy folder path">Copy Folder</button>
+    <button id="layoutBtn" class="secondary" title="Switch layout">Layout: Split</button>
+    <button id="filesBtn" class="secondary" title="Show/hide files">Files</button>
+    <button id="wrapBtn" class="secondary" title="Toggle word wrap">Wrap</button>
+    <button id="findBtn" class="secondary" title="Find in file (Ctrl+F)">Find</button>
+    <button id="reloadBtn" class="secondary" title="Reload preview">Reload</button>
+    <button id="downloadBtn" class="secondary" title="Download current file">Download</button>
+    <button id="previewTabBtn" class="secondary" title="Open preview in new tab">Preview Tab</button>
+    <button id="searchProjectBtn" class="secondary" title="Search text in project folder">Search Folder</button>
+    <button id="adsBtn" class="secondary" title="Advertising reservations">Ads</button>
+    <label><input id="autoSave" type="checkbox" checked> Auto-save</label>
+    <label><input id="live" type="checkbox" checked> Live preview</label>
+    <span id="status" class="status">Ready</span>
+  </div>
+  <div class="find-bar" id="findBar">
+    <input id="findInput" type="text" placeholder="Find...">
+    <input id="replaceInput" type="text" placeholder="Replace...">
+    <button id="findNextBtn" class="secondary">Next</button>
+    <button id="findPrevBtn" class="secondary">Prev</button>
+    <button id="replaceBtn" class="secondary">Replace</button>
+    <button id="replaceAllBtn" class="secondary">All</button>
+    <button id="findCloseBtn" class="secondary">Close</button>
+  </div>
+  <div class="find-bar" id="searchBar">
+    <input id="searchProjectInput" type="text" placeholder="Search in project folder...">
+    <button id="searchProjectGoBtn" class="secondary">Search</button>
+    <button id="searchProjectCloseBtn" class="secondary">Close</button>
+    <span id="searchProjectStatus" style="color:#aaa;font-size:12px;"></span>
+  </div>
+  <div class="search-results" id="searchResults"></div>
+  <div class="main" id="main">
+    <div class="pane left" id="leftPane">
+      <div class="pane-header"><span>Code</span><span id="fileMeta"></span></div>
+      <div class="editor-wrap" id="editorWrap">
+        <div class="file-browser" id="fileBrowser">
+          <div class="file-browser-header">
+            <button id="upBtn" class="icon-btn" title="Up one folder">Up</button>
+            <button id="refreshBtn" class="icon-btn" title="Refresh">Refresh</button>
+            <span id="browserPath" class="path" title=""></span>
+          </div>
+          <div id="fileList" class="file-list"></div>
+        </div>
+        <div class="splitter-v" id="splitterV" title="Drag to resize file tree"></div>
+        <div id="editorWrapPane" class="cm-wrap"><textarea id="editor" spellcheck="false" placeholder="Open a file..."></textarea></div>
+        <div id="imageViewer" class="image-viewer">
+          <img id="imagePreview" alt="preview">
+          <div id="imgMeta" class="img-meta"></div>
+        </div>
+        <div id="binaryNote" class="binary-note"></div>
+      </div>
+    </div>
+    <div class="splitter" id="splitter" title="Drag to resize"></div>
+    <div class="pane right">
+      <div class="pane-header"><span>Live Preview</span><span id="previewMeta"></span></div>
+      <iframe id="preview" title="Preview"></iframe>
+      <div class="ad-bar" id="adBar">
+        <div class="ad-slot" id="adSlotLeft">
+          <span class="ad-label">AD SPACE</span>
+          <span class="ad-text" id="adTextLeft">320×60 · Reserve this space</span>
+        </div>
+        <div class="ad-slot" id="adSlotRight">
+          <span class="ad-label">AD SPACE</span>
+          <span class="ad-text" id="adTextRight">320×60 · Your brand here</span>
+        </div>
+        <button class="ad-manage" id="adManageBtn" title="Manage advertising reservations">Manage Ads</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="statusbar">
+    <span id="sbFile">No file</span>
+    <span id="sbCursor">Ln 1, Col 1</span>
+    <span id="sbMode">plain</span>
+    <span class="spacer"></span>
+    <span>Reda Live Editor · Open Source</span>
+  </div>
+
+  <div class="modal" id="adsModal" aria-hidden="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <div class="modal-title">Advertising Reservations</div>
+          <div class="modal-sub">Reserved spaces for Reda Live Editor (open-source). Adult, drugs, and alcoholic products are not accepted. Every reservation is subject to review.</div>
+        </div>
+        <button id="adsCloseBtn" class="secondary">Close</button>
+      </div>
+      <div class="ads-list" id="adsList"></div>
+      <div class="ads-form">
+        <input id="adAdvertiser" type="text" placeholder="Advertiser / company name">
+        <input id="adContact" type="text" placeholder="Contact email">
+        <select id="adSlot">
+          <option value="Bottom left banner (320×60)">Bottom left banner (320×60)</option>
+          <option value="Bottom right banner (320×60)">Bottom right banner (320×60)</option>
+        </select>
+        <select id="adCategory">
+          <option>Technology</option><option>Education</option><option>Finance</option><option>Travel</option>
+          <option>Retail</option><option>Food (non-alcoholic)</option><option>Other</option>
+        </select>
+        <input id="adMessage" type="text" placeholder="Short creative / call to action">
+        <div class="ads-dates">
+          <label>Starts <input id="adStart" type="date"></label>
+          <label>Ends <input id="adEnd" type="date"></label>
+        </div>
+        <div id="adAvailability" class="ad-availability"></div>
+        <label class="ads-policy"><input id="adPolicy" type="checkbox"> I confirm this creative is not Adult, Drugs, or Alcohol related</label>
+        <div class="ads-actions">
+          <input id="adAdminToken" type="password" placeholder="Admin token (optional, for protected mode)" style="flex:1;min-width:220px;">
+          <button id="adReserveBtn">Reserve ad space</button>
+          <button id="adRemoveBtn" class="secondary">Remove selected</button>
+        </div>
+        <div class="ad-note">Note: this editor runs locally. For public monetization, don't expose this panel publicly; use a hosted ad network/code snippet or a server-side reviewed booking flow.</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/codemirror.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/mode/xml/xml.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/mode/javascript/javascript.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/mode/css/css.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/mode/htmlmixed/htmlmixed.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/mode/php/php.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/mode/clike/clike.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/mode/markdown/markdown.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/mode/sql/sql.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/mode/python/python.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/mode/shell/shell.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/mode/yaml/yaml.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/addon/edit/matchbrackets.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/addon/edit/closetag.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/addon/fold/xml-fold.min.js"></script>
+  <script>
+    const DEFAULT_PATH = '/var/www/html/elfanara.com/website/index.html';
+    const pathInput = document.getElementById('path');
+    const editor = document.getElementById('editor');
+    const editorWrapPane = document.getElementById('editorWrapPane');
+    const preview = document.getElementById('preview');
+    const statusEl = document.getElementById('status');
+    const fileMeta = document.getElementById('fileMeta');
+    const previewMeta = document.getElementById('previewMeta');
+    const autoSaveEl = document.getElementById('autoSave');
+    const liveEl = document.getElementById('live');
+    const fileListEl = document.getElementById('fileList');
+    const browserPathEl = document.getElementById('browserPath');
+
+    const imageViewer = document.getElementById('imageViewer');
+    const imagePreview = document.getElementById('imagePreview');
+    const imgMeta = document.getElementById('imgMeta');
+    const binaryNote = document.getElementById('binaryNote');
+    const layoutBtn = document.getElementById('layoutBtn');
+    const filesBtn = document.getElementById('filesBtn');
+    const fileBrowser = document.getElementById('fileBrowser');
+    const editorWrap = document.getElementById('editorWrap');
+    const wrapBtn = document.getElementById('wrapBtn');
+    const adsBtn = document.getElementById('adsBtn');
+    const adsModal = document.getElementById('adsModal');
+    const findBar = document.getElementById('findBar');
+
+    let currentPath = '';
+    let currentRoot = '';
+    let currentName = '';
+    let currentSiteRoot = '';
+    let currentBrowserDir = '';
+    let lastSaved = '';
+    let dirty = false;
+    let saveTimer = null;
+    let previewTimer = null;
+    let previewReady = false;
+    let pendingPreview = false;
+    let currentKind = 'text';
+    let cm = null;
+    let selectedAdIndex = -1;
+
+    const STORAGE_KEY = 'liveWebEditorState';
+    const ADS_KEY = 'redaLiveEditorAds';
+
+    function modeForPath(name) {
+      const ext = extOf(name || '');
+      const map = {
+        html: 'htmlmixed', htm: 'htmlmixed',
+        php: 'application/x-httpd-php',
+        css: 'css',
+        js: 'javascript', mjs: 'javascript', cjs: 'javascript',
+        json: 'application/json',
+        xml: 'xml', svg: 'xml',
+        md: 'markdown',
+        sql: 'sql',
+        py: 'python',
+        sh: 'shell', bash: 'shell',
+        yml: 'yaml', yaml: 'yaml',
+        ts: 'text/typescript', tsx: 'text/typescript-jsx', jsx: 'text/jsx',
+        c: 'text/x-csrc', h: 'text/x-csrc', cpp: 'text/x-c++src', hpp: 'text/x-c++src', java: 'text/x-java'
+      };
+      return map[ext] || 'text/plain';
+    }
+
+    function getEditorValue() {
+      return cm ? cm.getValue() : editor.value;
+    }
+    function setEditorValue(v) {
+      if (cm) cm.setValue(v); else editor.value = v;
+    }
+    function setEditorModeForPath(name) {
+      if (cm) {
+        const m = modeForPath(name);
+        cm.setOption('mode', m);
+        const sb = document.getElementById('sbMode');
+        if (sb) sb.textContent = m;
+      }
+    }
+    function updateCursorStatus() {
+      if (!cm) return;
+      const c = cm.getCursor();
+      const sb = document.getElementById('sbCursor');
+      if (sb) sb.textContent = 'Ln ' + (c.line + 1) + ', Col ' + (c.ch + 1);
+      const f = document.getElementById('sbFile');
+      if (f) f.textContent = currentPath || 'No file';
+    }
+    function refreshEditor() {
+      if (cm) cm.refresh();
+    }
+
+    function saveUiState() {
+      try {
+        const state = {
+          layoutStacked: document.body.classList.contains('layout-stacked'),
+          filesHidden: document.body.classList.contains('files-hidden'),
+          leftPaneWidth: document.getElementById('leftPane').style.width || '',
+          fileBrowserWidth: fileBrowser.style.width || '',
+          currentPath: currentPath || '',
+          currentBrowserDir: currentBrowserDir || '',
+          autoSave: !!autoSaveEl.checked,
+          live: !!liveEl.checked
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function loadUiState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return null;
+        return JSON.parse(raw);
+      } catch (e) { return null; }
+    }
+
+    function applyUiState(state) {
+      if (!state) return;
+      document.body.classList.toggle('layout-stacked', !!state.layoutStacked);
+      document.body.classList.toggle('files-hidden', !!state.filesHidden);
+      layoutBtn.textContent = document.body.classList.contains('layout-stacked') ? 'Layout: Stacked' : 'Layout: Split';
+      if (state.leftPaneWidth) document.getElementById('leftPane').style.width = state.leftPaneWidth;
+      if (state.fileBrowserWidth) fileBrowser.style.width = state.fileBrowserWidth;
+      if (typeof state.autoSave === 'boolean') autoSaveEl.checked = state.autoSave;
+      if (typeof state.live === 'boolean') liveEl.checked = state.live;
+    }
+
+    async function copyText(text, label) {
+      try {
+        await navigator.clipboard.writeText(text);
+        setStatus(label + ' copied', 'ok');
+      } catch (e) {
+        const ta = document.createElement('textarea');
+        ta.value = text; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); setStatus(label + ' copied', 'ok'); }
+        catch (e2) { setStatus('Copy failed', 'err'); }
+        document.body.removeChild(ta);
+      }
+    }
+
+    async function loadAds() {
+      try {
+        const res = await fetch('/api/ads');
+        const data = await res.json();
+        if (res.ok && Array.isArray(data.reservations)) {
+          localStorage.setItem(ADS_KEY, JSON.stringify(data.reservations));
+          return data.reservations;
+        }
+      } catch (e) {}
+      try { return JSON.parse(localStorage.getItem(ADS_KEY) || '[]'); } catch (e) { return []; }
+    }
+    async function saveAds(ads) {
+      localStorage.setItem(ADS_KEY, JSON.stringify(ads));
+      const token = (document.getElementById('adAdminToken')?.value || '').trim();
+      const headers = { 'Content-Type': 'application/json' };
+      if (token) headers['X-Admin-Token'] = token;
+      const res = await fetch('/api/ads', { method: 'POST', headers, body: JSON.stringify({ reservations: ads }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+    }
+    function esc(s){ return String(s||'').replace(/[&<>"']/g, c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
+    function isAdActive(ad) {
+      const today = new Date().toISOString().slice(0,10);
+      return ad && ad.start <= today && ad.end >= today;
+    }
+    function activeAdForSlot(slot) {
+      return loadAds().find(ad => ad.slot === slot && isAdActive(ad));
+    }
+    async function refreshAdSlots() {
+      const ads = await loadAds();
+      const today = new Date().toISOString().slice(0,10);
+      const active = (slot) => ads.find(ad => ad.slot === slot && ad.start <= today && ad.end >= today);
+      const left = active('Bottom left banner (320×60)');
+      const right = active('Bottom right banner (320×60)');
+      document.getElementById('adTextLeft').textContent = left ? (left.message || left.advertiser) : '320×60 · Reserve this space';
+      document.getElementById('adTextRight').textContent = right ? (right.message || right.advertiser) : '320×60 · Your brand here';
+      document.getElementById('adSlotLeft').title = left ? (left.advertiser + ' · ' + left.start + ' → ' + left.end) : 'Advertising space · click to manage reservations';
+      document.getElementById('adSlotRight').title = right ? (right.advertiser + ' · ' + right.start + ' → ' + right.end) : 'Advertising space · click to manage reservations';
+    }
+    function nextAvailableDate(ads, slot) {
+      const today = new Date().toISOString().slice(0,10);
+      const slotAds = ads.filter(a => a.slot === slot).sort((a,b)=>a.end.localeCompare(b.end));
+      let next = today;
+      for (const a of slotAds) {
+        if (a.end >= next && a.start <= next) {
+          const d = new Date(a.end + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate()+1);
+          next = d.toISOString().slice(0,10);
+        } else if (a.end >= next) {
+          // future overlap handled by max
+        }
+      }
+      // handle overlapping future blocks
+      let changed = true;
+      while (changed) {
+        changed = false;
+        for (const a of slotAds) {
+          if (a.start <= next && a.end >= next) {
+            const d = new Date(a.end + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate()+1);
+            next = d.toISOString().slice(0,10); changed = true;
+          }
+        }
+      }
+      return next;
+    }
+    async function renderAvailability() {
+      const ads = await loadAds();
+      const slots = ['Bottom left banner (320×60)', 'Bottom right banner (320×60)'];
+      const today = new Date().toISOString().slice(0,10);
+      const lines = slots.map(slot => {
+        const active = ads.find(ad => ad.slot === slot && ad.start <= today && ad.end >= today);
+        const next = nextAvailableDate(ads, slot);
+        if (active) return `${slot}: BOOKED until ${active.end} (available from ${next})`;
+        return `${slot}: AVAILABLE now (next free start: ${today})`;
+      });
+      const el = document.getElementById('adAvailability');
+      if (el) el.textContent = lines.join('\n');
+    }
+
+    async function renderAdsList() {
+      const list = document.getElementById('adsList');
+      const ads = await loadAds();
+      if (!ads.length) { list.innerHTML = '<div class="ads-item" style="opacity:.7;cursor:default;">No reservations yet.</div>'; await renderAvailability(); return; }
+      list.innerHTML = ads.map((ad, i) => {
+        const today = new Date().toISOString().slice(0,10);
+        const status = ad.start > today ? 'SCHEDULED' : (ad.end < today ? 'EXPIRED' : 'ACTIVE');
+        return `<div class="ads-item ${i===selectedAdIndex?'active':''}" data-idx="${i}">
+          <strong>${esc(ad.slot)}</strong> · ${esc(ad.advertiser)} · ${esc(ad.start)} → ${esc(ad.end)} · ${status}<br>
+          <span style="color:#bbb">${esc(ad.category)} · ${esc(ad.contact)} · ${esc(ad.message)}</span>
+        </div>`;
+      }).join('');
+      list.querySelectorAll('.ads-item[data-idx]').forEach(el => el.addEventListener('click', () => {
+        selectedAdIndex = Number(el.dataset.idx); renderAdsList();
+      }));
+      await renderAvailability();
+    }
+    async function openAdsModal() { adsModal.classList.add('open'); adsModal.setAttribute('aria-hidden','false'); await renderAdsList(); }
+    function closeAdsModal() { adsModal.classList.remove('open'); adsModal.setAttribute('aria-hidden','true'); }
+    async function reserveAd() {
+      const advertiser = document.getElementById('adAdvertiser').value.trim();
+      const contact = document.getElementById('adContact').value.trim();
+      const slot = document.getElementById('adSlot').value;
+      const category = document.getElementById('adCategory').value;
+      const message = document.getElementById('adMessage').value.trim();
+      const start = document.getElementById('adStart').value;
+      const end = document.getElementById('adEnd').value;
+      const policy = document.getElementById('adPolicy').checked;
+      if (!advertiser || !contact || !message) return setStatus('Advertiser, contact, and creative are required', 'err');
+      if (!policy) return setStatus('Policy confirmation required', 'err');
+      if (!start || !end || end < start) return setStatus('Invalid date range', 'err');
+      const ads = await loadAds();
+      const overlap = ads.find(a => a.slot === slot && !(end < a.start || start > a.end));
+      if (overlap) return setStatus('This slot already has an overlapping reservation', 'err');
+      ads.push({ advertiser, contact, slot, category, message, start, end });
+      try {
+        await saveAds(ads);
+      } catch (e) {
+        return setStatus('Save failed: ' + e.message, 'err');
+      }
+      document.getElementById('adMessage').value = '';
+      document.getElementById('adPolicy').checked = false;
+      selectedAdIndex = -1;
+      await renderAdsList(); await refreshAdSlots();
+      setStatus('Ad reservation saved', 'ok');
+    }
+    async function removeSelectedAd() {
+      const ads = await loadAds();
+      if (selectedAdIndex < 0 || selectedAdIndex >= ads.length) return setStatus('Select a reservation first', 'err');
+      ads.splice(selectedAdIndex, 1);
+      try { await saveAds(ads); } catch (e) { return setStatus('Remove failed: ' + e.message, 'err'); }
+      selectedAdIndex = -1; await renderAdsList(); await refreshAdSlots(); setStatus('Reservation removed', 'ok');
+    }
+
+    function setStatus(msg, cls) {
+      statusEl.textContent = msg;
+      statusEl.className = 'status ' + (cls || '');
+    }
+
+    function extOf(name) {
+      const i = (name || '').lastIndexOf('.');
+      return i >= 0 ? name.slice(i + 1).toLowerCase() : '';
+    }
+    function isImageExt(ext) { return ['png','jpg','jpeg','gif','webp','svg','ico','bmp','avif'].includes(ext); }
+    function isHtmlExt(ext) { return ['html','htm'].includes(ext); }
+    function isTextExt(ext) {
+      return ['txt','md','css','js','mjs','cjs','ts','tsx','jsx','json','xml','yml','yaml','sh','py','rb','go','java','c','cpp','h','hpp','sql','conf','ini','env','htaccess','map','vue','svelte'].includes(ext) || isHtmlExt(ext);
+    }
+
+    function showEditorMode(kind) {
+      currentKind = kind;
+      editorWrapPane.classList.toggle('hidden', kind !== 'text');
+      imageViewer.style.display = kind === 'image' ? 'flex' : 'none';
+      binaryNote.style.display = kind === 'binary' ? 'flex' : 'none';
+      if (kind === 'text') setTimeout(refreshEditor, 0);
+    }
+
+    function parentDir(p) {
+      if (!p) return p;
+      if (p === '/') return '/';
+      const parts = p.replace(/\/+$/, '').split('/');
+      parts.pop();
+      return parts.length <= 1 ? '/' : parts.join('/');
+    }
+
+    function previewUrl() {
+      if (!currentRoot || !currentName) return 'about:blank';
+      let url = '/preview?root=' + encodeURIComponent(currentRoot) + '&file=' + encodeURIComponent(currentName);
+      if (currentSiteRoot) url += '&siteRoot=' + encodeURIComponent(currentSiteRoot);
+      return url;
+    }
+
+    function hardReloadPreview() {
+      if (!currentRoot) return;
+      previewReady = false;
+      pendingPreview = false;
+      preview.src = previewUrl();
+      previewMeta.textContent = currentName || '';
+    }
+
+    async function pushLiveUpdate() {
+      if (!liveEl.checked) return;
+      if (!previewReady) { pendingPreview = true; return; }
+      if (!currentPath || !isHtmlExt(extOf(currentName))) return;
+      try {
+        const res = await fetch('/api/render', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ path: currentPath, content: getEditorValue(), siteRoot: currentSiteRoot })
+        });
+        if (!res.ok) throw new Error('render failed');
+        const html = await res.text();
+        if (!previewReady) { pendingPreview = true; return; }
+        preview.contentWindow.postMessage({ type: 'live-update', html: html }, '*');
+        previewMeta.textContent = (currentName || '') + ' (live)';
+      } catch (e) {
+        // fallback: try direct post (may miss asset rewrites)
+        try {
+          preview.contentWindow.postMessage({ type: 'live-update', html: getEditorValue() }, '*');
+          previewMeta.textContent = (currentName || '') + ' (live)';
+        } catch (e2) {
+          hardReloadPreview();
+        }
+      }
+    }
+
+    function schedulePreviewPush() {
+      if (!liveEl.checked) return;
+      if (currentKind === 'text' && !isHtmlExt(extOf(currentName))) return;
+      clearTimeout(previewTimer);
+      previewTimer = setTimeout(() => { pushLiveUpdate(); }, 350);
+    }
+
+    function renderFileList(dir, entries) {
+      browserPathEl.textContent = dir;
+      browserPathEl.title = dir;
+      fileListEl.innerHTML = '';
+      if (!entries || !entries.length) {
+        const empty = document.createElement('div');
+        empty.className = 'file-item';
+        empty.style.opacity = '0.6';
+        empty.style.cursor = 'default';
+        empty.textContent = '(empty)';
+        fileListEl.appendChild(empty);
+        return;
+      }
+      entries.forEach((entry) => {
+        const item = document.createElement('div');
+        item.className = 'file-item ' + (entry.type === 'dir' ? 'dir' : 'file');
+        if (entry.path === currentPath) item.classList.add('active');
+        item.dataset.path = entry.path;
+        item.dataset.type = entry.type;
+        const icon = document.createElement('span');
+        icon.className = 'icon';
+        icon.textContent = entry.type === 'dir' ? '▸' : '•';
+        const name = document.createElement('span');
+        name.className = 'name';
+        name.textContent = entry.name;
+        item.appendChild(icon);
+        item.appendChild(name);
+        item.title = entry.path;
+        item.addEventListener('click', async () => {
+          if (entry.type === 'dir') {
+            await loadFileList(entry.path);
+          } else {
+            await openFile(entry.path, { skipList: true });
+          }
+        });
+        fileListEl.appendChild(item);
+      });
+    }
+
+    function highlightActiveFile() {
+      fileListEl.querySelectorAll('.file-item').forEach((el) => {
+        el.classList.toggle('active', el.dataset.path === currentPath);
+      });
+    }
+
+    async function loadFileList(dir) {
+      const targetDir = dir || currentBrowserDir || currentRoot || parentDir(currentPath || DEFAULT_PATH);
+      try {
+        const res = await fetch('/api/list?path=' + encodeURIComponent(targetDir));
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'List failed');
+        currentBrowserDir = data.path;
+        renderFileList(data.path, data.entries);
+        highlightActiveFile();
+        saveUiState();
+      } catch (e) {
+        setStatus('List error: ' + e.message, 'err');
+      }
+    }
+
+    function openImageFile(path, name) {
+      currentPath = path;
+      currentRoot = parentDir(path);
+      currentName = name;
+      dirty = false;
+      lastSaved = '';
+      pathInput.value = path;
+      fileMeta.textContent = path;
+      showEditorMode('image');
+      imagePreview.src = '/file?path=' + encodeURIComponent(path) + '&t=' + Date.now();
+      imgMeta.textContent = name;
+      setStatus('Opened image', 'ok');
+      highlightActiveFile();
+      // keep preview showing the last opened HTML page (do not break it)
+    }
+
+    function openBinaryFile(path, name) {
+      currentPath = path;
+      currentRoot = parentDir(path);
+      currentName = name;
+      dirty = false;
+      lastSaved = '';
+      pathInput.value = path;
+      fileMeta.textContent = path;
+      showEditorMode('binary');
+      binaryNote.textContent = 'Preview not supported for this file type: ' + name;
+      setStatus('Opened (binary)', 'ok');
+      highlightActiveFile();
+    }
+
+    async function openFile(targetPath, opts) {
+      const p = (targetPath || pathInput.value || DEFAULT_PATH).trim();
+      const ext = extOf(p.split('/').pop() || '');
+      if (isImageExt(ext)) {
+        openImageFile(p, p.split('/').pop() || p);
+        if (!opts || !opts.skipList) await loadFileList(parentDir(p));
+        saveUiState();
+        return;
+      }
+      if (!isTextExt(ext) && ext) {
+        openBinaryFile(p, p.split('/').pop() || p);
+        if (!opts || !opts.skipList) await loadFileList(parentDir(p));
+        saveUiState();
+        return;
+      }
+      setStatus('Opening...', 'busy');
+      try {
+        const res = await fetch('/api/open?path=' + encodeURIComponent(p));
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Open failed');
+        showEditorMode('text');
+        currentPath = data.path;
+        currentRoot = data.root;
+        currentName = data.name;
+        currentSiteRoot = data.siteRoot || '';
+        lastSaved = data.content;
+        setEditorValue(data.content);
+        setEditorModeForPath(data.name);
+        pathInput.value = data.path;
+        dirty = false;
+        fileMeta.textContent = data.path;
+        setStatus('Opened', 'ok');
+        updateCursorStatus();
+        if (isHtmlExt(extOf(data.name))) {
+          hardReloadPreview();
+        } else {
+          previewMeta.textContent = (currentName || '') + ' (no live HTML preview for this file type)';
+        }
+        if (!opts || !opts.skipList) {
+          await loadFileList(currentRoot);
+        } else {
+          highlightActiveFile();
+          if (!currentBrowserDir) await loadFileList(currentRoot);
+        }
+        saveUiState();
+      } catch (e) {
+        setStatus('Error: ' + e.message, 'err');
+      }
+    }
+
+    async function saveFile(silent) {
+      if (!currentPath) { setStatus('No file open', 'err'); return false; }
+      if (currentKind !== 'text') { if (!silent) setStatus('This file type is not editable here', 'err'); return false; }
+      if (!dirty && silent) return true;
+      const content = getEditorValue();
+      if (silent && content === lastSaved) { dirty = false; return true; }
+      setStatus('Saving...', 'busy');
+      try {
+        const res = await fetch('/api/save', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ path: currentPath, content })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Save failed');
+        lastSaved = content;
+        dirty = (getEditorValue() !== lastSaved);
+        const t = new Date();
+        setStatus('Saved ' + t.toLocaleTimeString() + (dirty ? ' (editing...)' : ''), dirty ? 'busy' : 'ok');
+        return true;
+      } catch (e) {
+        setStatus('Save error: ' + e.message, 'err');
+        return false;
+      }
+    }
+
+    function scheduleAutoSave() {
+      if (!autoSaveEl.checked) return;
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(async () => { await saveFile(true); }, 700);
+    }
+
+    function onEditorChange() {
+      dirty = getEditorValue() !== lastSaved;
+      if (dirty) setStatus('Unsaved changes', 'busy');
+      schedulePreviewPush();
+      scheduleAutoSave();
+    }
+
+    editor.addEventListener('input', onEditorChange);
+
+    editor.addEventListener('keydown', (e) => {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const start = editor.selectionStart;
+        const end = editor.selectionEnd;
+        editor.value = editor.value.substring(0, start) + '  ' + editor.value.substring(end);
+        editor.selectionStart = editor.selectionEnd = start + 2;
+        editor.dispatchEvent(new Event('input'));
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        saveFile(false);
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        openFind();
+      }
+    });
+
+    function initCodeEditor() {
+      if (!window.CodeMirror) return;
+      cm = CodeMirror.fromTextArea(editor, {
+        lineNumbers: true,
+        mode: 'htmlmixed',
+        theme: 'material-darker',
+        lineWrapping: true,
+        tabSize: 2,
+        indentUnit: 2,
+        indentWithTabs: false,
+        matchBrackets: true,
+        autoCloseTags: true
+      });
+      cm.on('change', onEditorChange);
+      cm.on('cursorActivity', updateCursorStatus);
+      cm.setSize('100%', '100%');
+      cm.addKeyMap({
+        'Ctrl-S': function() { saveFile(false); },
+        'Cmd-S': function() { saveFile(false); }
+      });
+    }
+
+    window.addEventListener('message', (ev) => {
+      const d = ev.data;
+      if (d && d.type === 'live-preview-ready') {
+        previewReady = true;
+        // Only push if the user edited before preview finished loading.
+        // Do NOT auto-push on initial load: server-rendered preview already has correct asset rewrites.
+        if (pendingPreview) { pendingPreview = false; pushLiveUpdate(); }
+      }
+    });
+
+    document.getElementById('openBtn').addEventListener('click', () => openFile());
+    document.getElementById('saveBtn').addEventListener('click', () => saveFile(false));
+    document.getElementById('copyPathBtn').addEventListener('click', () => {
+      const p = (currentPath || pathInput.value || '').trim();
+      if (!p) return setStatus('No file path', 'err');
+      copyText(p, 'File path');
+    });
+    document.getElementById('copyDirBtn').addEventListener('click', () => {
+      const p = (currentPath || pathInput.value || '').trim();
+      const dir = currentBrowserDir || (p ? parentDir(p) : '');
+      if (!dir) return setStatus('No folder path', 'err');
+      copyText(dir, 'Folder path');
+    });
+    document.getElementById('upBtn').addEventListener('click', () => {
+      const base = currentBrowserDir || currentRoot || parentDir(currentPath || DEFAULT_PATH);
+      loadFileList(parentDir(base)).then(saveUiState);
+    });
+    document.getElementById('refreshBtn').addEventListener('click', () => loadFileList(currentBrowserDir || currentRoot));
+    layoutBtn.addEventListener('click', () => {
+      document.body.classList.toggle('layout-stacked');
+      const stacked = document.body.classList.contains('layout-stacked');
+      layoutBtn.textContent = stacked ? 'Layout: Stacked' : 'Layout: Split';
+      saveUiState();
+    });
+    filesBtn.addEventListener('click', () => {
+      document.body.classList.toggle('files-hidden');
+      saveUiState();
+    });
+    wrapBtn.addEventListener('click', () => {
+      if (!cm) return;
+      const next = !cm.getOption('lineWrapping');
+      cm.setOption('lineWrapping', next);
+      setStatus('Word wrap ' + (next ? 'on' : 'off'), 'ok');
+    });
+    function openFind() { findBar.classList.add('open'); document.getElementById('findInput').focus(); }
+    function closeFind() { findBar.classList.remove('open'); if (cm) cm.focus(); }
+    function findNext(dir) {
+      if (!cm) return;
+      const q = document.getElementById('findInput').value;
+      if (!q) return;
+      const cursor = cm.getSearchCursor(q, cm.getCursor(dir < 0 ? 'from' : 'to'));
+      if (cursor.find(dir < 0 ? false : true)) { cm.setSelection(cursor.from(), cursor.to()); cm.scrollIntoView({from: cursor.from(), to: cursor.to()}, 60); }
+      else { const wrapCursor = cm.getSearchCursor(q, dir < 0 ? CodeMirror.Pos(cm.lastLine()) : CodeMirror.Pos(0,0)); if (wrapCursor.find(dir < 0 ? false : true)) { cm.setSelection(wrapCursor.from(), wrapCursor.to()); } else setStatus('Not found', 'err'); }
+    }
+    function doReplace(all) {
+      if (!cm) return;
+      const q = document.getElementById('findInput').value;
+      const r = document.getElementById('replaceInput').value;
+      if (!q) return;
+      if (all) {
+        let count = 0; const cursor = cm.getSearchCursor(q, CodeMirror.Pos(0,0));
+        cm.operation(() => { while (cursor.findNext()) { cursor.replace(r); count++; } });
+        setStatus('Replaced ' + count + ' matches', count ? 'ok' : 'err');
+      } else {
+        const sel = cm.getSelection();
+        if (sel === q) { cm.replaceSelection(r); }
+        findNext(1);
+      }
+    }
+    document.getElementById('findBtn').addEventListener('click', openFind);
+    document.getElementById('findCloseBtn').addEventListener('click', closeFind);
+    document.getElementById('findNextBtn').addEventListener('click', () => findNext(1));
+    document.getElementById('findPrevBtn').addEventListener('click', () => findNext(-1));
+    document.getElementById('replaceBtn').addEventListener('click', () => doReplace(false));
+    document.getElementById('replaceAllBtn').addEventListener('click', () => doReplace(true));
+    document.getElementById('findInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') findNext(e.shiftKey ? -1 : 1); if (e.key === 'Escape') closeFind(); });
+    document.getElementById('replaceInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') doReplace(false); if (e.key === 'Escape') closeFind(); });
+    document.getElementById('reloadBtn').addEventListener('click', () => { hardReloadPreview(); setStatus('Preview reloaded', 'ok'); });
+    document.getElementById('downloadBtn').addEventListener('click', () => {
+      const p = (currentPath || pathInput.value || '').trim();
+      if (!p) return setStatus('No file open', 'err');
+      window.open('/file?path=' + encodeURIComponent(p), '_blank');
+    });
+    document.getElementById('previewTabBtn').addEventListener('click', () => {
+      if (!currentPath) return setStatus('No file open', 'err');
+      window.open(previewUrl(), '_blank');
+    });
+
+    async function runProjectSearch() {
+      const q = document.getElementById('searchProjectInput').value.trim();
+      const root = currentSiteRoot || currentBrowserDir || currentRoot;
+      if (!q) return;
+      if (!root) return setStatus('No project folder', 'err');
+      document.getElementById('searchProjectStatus').textContent = 'Searching...';
+      const resultsEl = document.getElementById('searchResults');
+      resultsEl.classList.add('open');
+      resultsEl.innerHTML = '';
+      try {
+        const res = await fetch('/api/search?root=' + encodeURIComponent(root) + '&q=' + encodeURIComponent(q));
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Search failed');
+        document.getElementById('searchProjectStatus').textContent = data.results.length + ' result(s)' + (data.truncated ? ' (truncated)' : '');
+        if (!data.results.length) { resultsEl.innerHTML = '<div class="search-hit" style="cursor:default;">No matches.</div>'; return; }
+        resultsEl.innerHTML = data.results.map(r => `<div class="search-hit" data-path="${esc(r.path)}" data-line="${r.line}">
+          <span class="hit-file">${esc(r.rel)}</span><span class="hit-line">:${r.line}</span><span class="hit-text">${esc(r.text)}</span>
+        </div>`).join('');
+        resultsEl.querySelectorAll('.search-hit[data-path]').forEach(el => el.addEventListener('click', async () => {
+          await openFile(el.dataset.path, { skipList: true });
+          const line = Number(el.dataset.line || 1);
+          if (cm) { cm.setCursor({line: Math.max(0, line-1), ch: 0}); cm.scrollIntoView({line: Math.max(0, line-1), ch: 0}, 80); cm.focus(); }
+        }));
+      } catch (e) {
+        document.getElementById('searchProjectStatus').textContent = 'Error: ' + e.message;
+      }
+    }
+    document.getElementById('searchProjectBtn').addEventListener('click', () => {
+      document.getElementById('searchBar').classList.toggle('open');
+      document.getElementById('searchProjectInput').focus();
+    });
+    document.getElementById('searchProjectGoBtn').addEventListener('click', runProjectSearch);
+    document.getElementById('searchProjectCloseBtn').addEventListener('click', () => {
+      document.getElementById('searchBar').classList.remove('open');
+      document.getElementById('searchResults').classList.remove('open');
+      document.getElementById('searchResults').innerHTML = '';
+      document.getElementById('searchProjectStatus').textContent = '';
+    });
+    document.getElementById('searchProjectInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') runProjectSearch(); });
+    adsBtn.addEventListener('click', openAdsModal);
+    document.getElementById('adManageBtn').addEventListener('click', openAdsModal);
+    document.getElementById('adSlotLeft').addEventListener('click', openAdsModal);
+    document.getElementById('adSlotRight').addEventListener('click', openAdsModal);
+    document.getElementById('adsCloseBtn').addEventListener('click', closeAdsModal);
+    adsModal.addEventListener('click', (e) => { if (e.target === adsModal) closeAdsModal(); });
+    document.getElementById('adReserveBtn').addEventListener('click', reserveAd);
+    document.getElementById('adRemoveBtn').addEventListener('click', removeSelectedAd);
+    pathInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') openFile(); });
+    liveEl.addEventListener('change', () => { if (liveEl.checked) pushLiveUpdate(); saveUiState(); });
+    autoSaveEl.addEventListener('change', saveUiState);
+
+    (function () {
+      const splitter = document.getElementById('splitter');
+      const left = document.getElementById('leftPane');
+      const main = document.getElementById('main');
+      let dragging = false;
+      splitter.addEventListener('mousedown', (e) => { dragging = true; e.preventDefault(); document.body.style.cursor = 'col-resize'; });
+      window.addEventListener('mousemove', (e) => {
+        if (!dragging) return;
+        const rect = main.getBoundingClientRect();
+        let pct = ((e.clientX - rect.left) / rect.width) * 100;
+        pct = Math.max(20, Math.min(80, pct));
+        left.style.width = pct + '%';
+      });
+      window.addEventListener('mouseup', () => { if (dragging) { dragging = false; document.body.style.cursor = ''; saveUiState(); } });
+    })();
+
+    (function () {
+      const splitter = document.getElementById('splitterV');
+      let dragging = false;
+      splitter.addEventListener('mousedown', (e) => { dragging = true; e.preventDefault(); document.body.style.cursor = 'col-resize'; });
+      window.addEventListener('mousemove', (e) => {
+        if (!dragging) return;
+        const rect = editorWrap.getBoundingClientRect();
+        let px = e.clientX - rect.left;
+        px = Math.max(140, Math.min(Math.max(200, rect.width - 160), px));
+        fileBrowser.style.width = px + 'px';
+      });
+      window.addEventListener('mouseup', () => { if (dragging) { dragging = false; document.body.style.cursor = ''; saveUiState(); } });
+    })();
+
+    window.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveFile(false); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); openFind(); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') { e.preventDefault(); window.open(previewUrl(), '_blank'); }
+    });
+    window.addEventListener('beforeunload', (e) => {
+      if (dirty) { e.preventDefault(); e.returnValue = ''; }
+    });
+
+    initCodeEditor();
+    const initialState = loadUiState();
+    applyUiState(initialState);
+    refreshAdSlots();
+    const startPath = (initialState && initialState.currentPath) ? initialState.currentPath : DEFAULT_PATH;
+    pathInput.value = startPath;
+    openFile(startPath).then(async () => {
+      if (initialState && initialState.currentBrowserDir) {
+        await loadFileList(initialState.currentBrowserDir);
+      }
+      saveUiState();
+      refreshEditor();
+    });
+  </script>
+</body>
+</html>

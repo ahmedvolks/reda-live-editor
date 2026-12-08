@@ -39,5 +39,9 @@ Open: http://127.0.0.1:8765
 - The preview is static-file based; PHP files are shown as source (no PHP runtime execution).
 - Ad reservations are stored locally in `ads.json`.
 
+## Links
+- Personal: https://ahmedredaelsayed.netlify.app/
+- El Fanara: https://elfanara.com/
+
 ## License
-MIT (see `LICENSE`).
+GPL-3.0 (see `LICENSE`).
